@@ -32,6 +32,8 @@ Clap a|long
 
 ## Live Tap Timing Behavior
 
+- Outside text fields, **Space** taps the next timing unit, **P** plays or pauses, and **Esc** stops and returns to the beginning.
+- In text fields, the keyboard works normally. Click Play or press Tab to leave the text field before using timing shortcuts.
 - The current lyric page advances after its final timing unit has been tapped.
 - This lets the next page appear immediately in the editor preview before tapping the first word on that next page.
 - Partially timed pages do not advance early.

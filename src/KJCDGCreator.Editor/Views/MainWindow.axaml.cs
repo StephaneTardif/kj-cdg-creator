@@ -1,5 +1,6 @@
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Threading;
 using KJCDGCreator.Editor.Services;
 using KJCDGCreator.Editor.ViewModels;
@@ -10,10 +11,15 @@ public partial class MainWindow : Window
 {
     private readonly IProjectFileDialogService _fileDialogService;
     private readonly DispatcherTimer _tapTimingRefreshTimer;
+    private readonly HashSet<Key> _pressedShortcutKeys = [];
 
     public MainWindow()
     {
         InitializeComponent();
+        // Handle timing keys before a focused button can use Space to click itself.
+        AddHandler(KeyDownEvent, TimingShortcut_KeyDown, RoutingStrategies.Tunnel);
+        AddHandler(KeyUpEvent, TimingShortcut_KeyUp, RoutingStrategies.Tunnel);
+        Deactivated += (_, _) => _pressedShortcutKeys.Clear();
         _fileDialogService = new ProjectFileDialogService(this);
         _tapTimingRefreshTimer = new DispatcherTimer
         {
@@ -162,14 +168,38 @@ public partial class MainWindow : Window
         ViewModel?.ResetTiming();
     }
 
-    protected override void OnKeyDown(KeyEventArgs e)
+    private void TimingShortcut_KeyDown(object? sender, KeyEventArgs e)
     {
-        base.OnKeyDown(e);
-
-        var focusedElement = TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement();
-        if (e.Key == Key.Space && focusedElement is not TextBox)
+        if (ViewModel is null || FocusManager?.GetFocusedElement() is TextBox ||
+            e.KeyModifiers != KeyModifiers.None || e.Key is not (Key.Space or Key.P or Key.Escape))
         {
-            ViewModel?.TapCurrentUnit();
+            return;
+        }
+
+        e.Handled = true;
+        if (!_pressedShortcutKeys.Add(e.Key))
+        {
+            return;
+        }
+
+        switch (e.Key)
+        {
+            case Key.Space:
+                ViewModel.TapCurrentUnit();
+                break;
+            case Key.P:
+                ViewModel.TogglePlayback();
+                break;
+            case Key.Escape:
+                ViewModel.StopPlayback();
+                break;
+        }
+    }
+
+    private void TimingShortcut_KeyUp(object? sender, KeyEventArgs e)
+    {
+        if (_pressedShortcutKeys.Remove(e.Key))
+        {
             e.Handled = true;
         }
     }

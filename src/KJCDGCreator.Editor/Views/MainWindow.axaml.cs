@@ -63,6 +63,29 @@ public partial class MainWindow : Window
         }
     }
 
+    private async void BrowseSourceMp3_Click(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+    {
+        if (ViewModel is null)
+        {
+            return;
+        }
+
+        try
+        {
+            var path = await _fileDialogService.OpenSourceMp3PathAsync(
+                ViewModel.ResolveSourceMp3Path() ?? ViewModel.CurrentProjectPath);
+            if (!string.IsNullOrWhiteSpace(path))
+            {
+                ViewModel.SourceMp3Path = path;
+                ViewModel.SetStatusMessage("Source MP3 selected. Press Play to start tap timing.");
+            }
+        }
+        catch (Exception exception)
+        {
+            ViewModel.SetStatusMessage($"Unable to select MP3: {exception.Message}");
+        }
+    }
+
     private async void SaveProject_Click(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
     {
         if (ViewModel is null)

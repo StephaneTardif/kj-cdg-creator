@@ -263,6 +263,8 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged, IDisposable
         var project = BuildProjectForSave(path);
         KaraokeProjectSerializer.Save(project, path);
         _timing = project.Timing;
+        _sourceMp3Path = project.SourceMp3Path ?? string.Empty;
+        OnPropertyChanged(nameof(SourceMp3Path));
         CurrentProjectPath = path;
         HasUnsavedChanges = false;
         UpdateValidationMessage();
@@ -354,7 +356,7 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged, IDisposable
             Artist: string.IsNullOrWhiteSpace(Artist) ? null : Artist,
             RawLyricsText: RawLyricsText,
             Timing: synchronizedTiming,
-            SourceMp3Path: string.IsNullOrWhiteSpace(SourceMp3Path) ? null : SourceMp3Path,
+            SourceMp3Path: ResolveSourceMp3Path(),
             IntroOptions: _introOptions,
             FrameRenderOptions: BuildFrameOptions(),
             ExportOptions: BuildExportOptions());
@@ -363,6 +365,19 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged, IDisposable
     public void Dispose()
     {
         DisposeTapTimingRuntime();
+    }
+
+    public string? ResolveSourceMp3Path()
+    {
+        if (string.IsNullOrWhiteSpace(SourceMp3Path))
+        {
+            return null;
+        }
+
+        var baseDirectory = string.IsNullOrWhiteSpace(CurrentProjectPath)
+            ? Environment.CurrentDirectory
+            : Path.GetDirectoryName(Path.GetFullPath(CurrentProjectPath))!;
+        return Path.GetFullPath(SourceMp3Path, baseDirectory);
     }
 
     private KaraokeFrameRenderOptions BuildFrameOptions()
@@ -433,12 +448,20 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged, IDisposable
 
         try
         {
-            if (_audioTimeSource is null || !string.Equals(_loadedAudioSourcePath, SourceMp3Path, StringComparison.Ordinal))
+            var sourcePath = ResolveSourceMp3Path()!;
+            if (_audioTimeSource is null || !string.Equals(_loadedAudioSourcePath, sourcePath, StringComparison.Ordinal))
             {
                 DisposeAudioOnly();
-                _audioTimeSource = _audioTimeSourceFactory.Create(SourceMp3Path);
-                _loadedAudioSourcePath = SourceMp3Path;
+                _audioTimeSource = _audioTimeSourceFactory.Create(sourcePath);
+                _loadedAudioSourcePath = sourcePath;
             }
+        }
+        catch (FileNotFoundException exception)
+        {
+            DisposeAudioOnly();
+            SetStatusMessage($"Unable to initialize audio: MP3 file was not found ({exception.FileName ?? SourceMp3Path}). Use Browse to choose the source MP3.");
+            RefreshTimingSummary();
+            return false;
         }
         catch (Exception exception)
         {

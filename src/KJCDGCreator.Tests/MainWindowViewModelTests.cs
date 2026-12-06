@@ -203,4 +203,73 @@ public sealed class MainWindowViewModelTests
             }
         }
     }
+
+    [Fact]
+    public void RelativeMp3Path_UsesProjectFolderAndSurvivesSaveAs()
+    {
+        var directory = Path.Combine(Path.GetTempPath(), $"project-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(Path.Combine(directory, "copy"));
+        try
+        {
+            var originalPath = Path.Combine(directory, "original.kjproj.json");
+            var copyPath = Path.Combine(directory, "copy", "saved.kjproj.json");
+            var expectedMp3Path = Path.Combine(directory, "audio", "source track.mp3");
+            using (var original = new MainWindowViewModel
+            {
+                RawLyricsText = "Be cause"
+            })
+            {
+                KaraokeProjectSerializer.Save(
+                    original.BuildProjectForSave() with { SourceMp3Path = "audio/source track.mp3" }, originalPath);
+            }
+
+            var openedPaths = new List<string>();
+            using var viewModel = new MainWindowViewModel(new TestAudioTimeSourceFactory(path =>
+            {
+                openedPaths.Add(path);
+                return new MockAudioTimeSource();
+            }));
+            viewModel.LoadProject(originalPath);
+            viewModel.TogglePlayback();
+
+            Assert.Equal(expectedMp3Path, Assert.Single(openedPaths));
+            viewModel.SaveProject(copyPath);
+            Assert.Equal(expectedMp3Path, KaraokeProjectSerializer.Load(copyPath).SourceMp3Path);
+            viewModel.LoadProject(copyPath);
+            viewModel.TogglePlayback();
+            Assert.Equal(expectedMp3Path, openedPaths[1]);
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void ReplacingMissingMp3Path_AllowsPlaybackWithoutLosingTiming()
+    {
+        var audio = new MockAudioTimeSource();
+        using var viewModel = new MainWindowViewModel(new TestAudioTimeSourceFactory(path =>
+            path == "/music/missing.mp3"
+                ? throw new FileNotFoundException("MP3 file was not found.", path)
+                : audio = new MockAudioTimeSource()))
+        {
+            RawLyricsText = "Be cause",
+            SourceMp3Path = "/music/missing.mp3"
+        };
+        viewModel.TogglePlayback();
+        Assert.Contains("Use Browse", viewModel.StatusMessage, StringComparison.Ordinal);
+
+        viewModel.SourceMp3Path = "/music/selected.mp3";
+        viewModel.TogglePlayback();
+        audio.Advance(TimeSpan.FromSeconds(1));
+        viewModel.TapCurrentUnit();
+        viewModel.SourceMp3Path = "/music/replacement.mp3";
+
+        Assert.True(viewModel.HasUnsavedChanges);
+        Assert.Equal("1 timed / 1 untimed", viewModel.TimingCounts);
+        viewModel.TogglePlayback();
+        Assert.True(audio.IsPlaying);
+        Assert.Equal("1 timed / 1 untimed", viewModel.TimingCounts);
+    }
 }

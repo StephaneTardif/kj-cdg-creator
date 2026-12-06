@@ -129,7 +129,10 @@
           </StackPanel>
           <StackPanel Spacing="4">
             <TextBlock Foreground="#3D352D" Text="Source MP3 Path" />
-            <TextBox Classes="light-input" Text="{Binding SourceMp3Path}" Watermark="/path/to/source.mp3" />
+            <Grid ColumnDefinitions="*,Auto">
+              <TextBox Classes="light-input" Text="{Binding SourceMp3Path}" Watermark="/path/to/source.mp3" />
+              <Button Grid.Column="1" Margin="8,0,0,0" Classes="action-button" Click="BrowseSourceMp3_Click" Content="Browse…" />
+            </Grid>
           </StackPanel>
           <StackPanel Spacing="4">
             <TextBlock Foreground="#3D352D" Text="Project File" />

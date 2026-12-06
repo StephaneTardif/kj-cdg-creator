@@ -5,6 +5,28 @@ namespace KJCDGCreator.Editor.Services;
 
 public sealed class ProjectFileDialogService(Window owner) : IProjectFileDialogService
 {
+    public async Task<string?> OpenSourceMp3PathAsync(string? currentPath)
+    {
+        var files = await owner.StorageProvider.OpenFilePickerAsync(
+            new FilePickerOpenOptions
+            {
+                AllowMultiple = false,
+                Title = "Choose Source MP3",
+                FileTypeFilter =
+                [
+                    new FilePickerFileType("MP3 Audio")
+                    {
+                        Patterns = ["*.mp3"],
+                        MimeTypes = ["audio/mpeg"],
+                        AppleUniformTypeIdentifiers = ["public.mp3"]
+                    }
+                ],
+                SuggestedStartLocation = await GetSuggestedStartLocationAsync(currentPath)
+            });
+
+        return files.Count > 0 ? files[0].TryGetLocalPath() : null;
+    }
+
     public async Task<string?> OpenProjectPathAsync()
     {
         var files = await owner.StorageProvider.OpenFilePickerAsync(

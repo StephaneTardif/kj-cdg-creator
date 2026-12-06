@@ -5,7 +5,7 @@ KJ CDG Creator is a cross-platform desktop application for building classic kara
 ## Stack
 
 - C#
-- .NET 8
+- .NET 10
 - Avalonia
 - xUnit
 
